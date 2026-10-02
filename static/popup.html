@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SMS 2FA Autofill</title>
+    <style>
+      :root { color-scheme: light dark; font: 14px/1.4 system-ui, sans-serif; }
+      body { width: 260px; margin: 0; padding: 14px; }
+      section { margin-bottom: 14px; }
+      p { margin: 0 0 8px; }
+      #code { font: 600 26px/1.2 ui-monospace, monospace; letter-spacing: 2px; }
+      #from { opacity: 0.7; overflow-wrap: anywhere; }
+      label { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+      #status { min-height: 1.4em; margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <section id="latest" hidden>
+      <div id="code"></div>
+      <p id="from"></p>
+      <button id="fill">Fill</button>
+      <button id="copy-code">Copy</button>
+      <p id="status" role="status"></p>
+    </section>
+    <section id="no-code" hidden>Waiting for a code.</section>
+    <section id="no-messages" hidden>
+      <p>Google Messages needs to be open in a tab to receive codes.</p>
+      <button id="open-messages">Open Messages</button>
+    </section>
+    <section id="no-access" hidden>
+      <p>Filling codes needs access to the sites you sign in to.</p>
+      <button id="grant">Allow</button>
+    </section>
+    <label>Fill codes automatically <input id="autofill" type="checkbox" /></label>
+    <label>
+      Copy codes
+      <select id="copy">
+        <option value="fallback">If not filled</option>
+        <option value="always">Always</option>
+        <option value="never">Never</option>
+      </select>
+    </label>
+    <script src="popup.js"></script>
+  </body>
+</html>

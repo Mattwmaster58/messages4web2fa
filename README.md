@@ -1,86 +1,70 @@
-# Messages for Web 2FA Interceptor
-Firefox addon to intercept 2FA SMS notifications from Google's [Messages for web](https://messages.google.com) notification and copies them to your clipboard.
+# SMS 2FA Autofill
 
-### Is this secure?
-Any attacker who has access to your computer would already be able to access 2FA codes manually,
-it is a marginally worse idea than just having access to SMS from your computer.
-### How does this work?
+A browser extension for Chrome and Firefox that fills in 2FA codes texted to you, using
+[Google Messages for web](https://messages.google.com/web). Keep Messages open in a tab. When a code
+arrives, it is typed into the page you were signing in to.
 
-On the Message for web page, `window.Notification` is proxied so we can observe whenever there's a notification. This proxy code runs in the context of the page, so we need to use `window.postMessage` to move this information around the app.
+## Install
 
-  - Go to the browser address bar and type `chrome://extensions`
-  - Check the `Developer Mode` button to enable it.
-  - Click on the `Load Unpacked Extension…` button.
-  - Select your browsers folder in `extension/`.
-
-- ### Firefox
-
-  - Load the Add-on via `about:debugging` as temporary Add-on.
-  - Choose the `manifest.json` file in the extracted directory
-
-- ### Opera
-
-  - Load the extension via `opera:extensions`
-  - Check the `Developer Mode` and load as unpacked from extension’s extracted directory.
-
-### Production
-
-- `yarn run build` builds the extension for all the browsers to `extension/BROWSER` directory respectively.
-
-Note: By default the `manifest.json` is set with version `0.0.0`. The webpack loader will update the version in the build with that of the `package.json` version. In order to release a new version, update version in `package.json` and run script.
-
-If you don't want to use `package.json` version, you can disable the option [here](https://github.com/abhijithvijayan/web-extension-starter/blob/e10158c4a49948dea9fdca06592876d9ca04e028/webpack.config.js#L79).
-
-### Generating browser specific manifest.json
-
-Update `source/manifest.json` file with browser vendor prefixed manifest keys
-
-```js
-{
-  "__chrome__name": "SuperChrome",
-  "__firefox__name": "SuperFox",
-  "__edge__name": "SuperEdge",
-  "__opera__name": "SuperOpera"
-}
+```sh
+pnpm install
+pnpm build
 ```
 
-if the vendor is `chrome` this compiles to:
+- **Chrome**: open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `dist/chrome`.
+- **Firefox**: open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and pick
+  `dist/firefox/manifest.json`. This lasts until Firefox restarts. To keep it, use Nightly or Developer
+  Edition, set `xpinstall.signatures.required` to `false` in `about:config`, and install
+  `(cd dist/firefox && zip -r ../firefox.xpi .)`.
 
-```js
-{
-  "name": "SuperChrome",
-}
+Reload any open Messages tab afterwards.
+
+If a code is not filled, it is copied instead. The popup shows the latest code for 60 seconds, and can
+fill or copy it. Alt+Shift+2 fills it into the current page.
+
+## How it works
+
+1. **Reading texts** (`src/google-messages`). Two sources, because neither is enough alone:
+   - Notifications, by wrapping `new Notification()` and `registration.showNotification()`. The app
+     shows none while you are looking at it, and leaves the text out if "Message preview" is off.
+   - The conversation list, which holds the full text of each latest message.
+2. **Finding the code** (`src/extract.ts`). This happens inside the Messages tab. Texts without a code
+   never leave it.
+3. **Choosing the page** (`src/background.ts`, `src/tabs.ts`). See the rules below.
+4. **Finding the field** (`src/otp/detect.ts`). Inputs are scored by their attributes, labels and
+   surrounding text, the way password managers do it. Boxes for single digits are scored as a group.
+5. **Filling** (`src/otp/fill.ts`). Types into the field, checks that the page kept the value, and tries
+   a paste if it did not. It does not press the submit button.
+
+Nothing runs on ordinary pages until a code arrives.
+
+### Which pages can get a code
+
+- Only tabs you had in front during the 5 minutes before the code arrived. A page opened afterwards gets
+  nothing. If the field is not there yet, the extension waits until the code expires.
+- A site named in the text goes first, then the most recently used tab.
+- Codes bound to a domain (`@example.com #123456`) are only filled on that domain.
+- An iframe from another site is skipped unless you have interacted with it or the text names it.
+
+Filling from the popup or shortcut skips these rules, because you chose the page.
+
+The latest code is kept in memory for 60 seconds and never written to disk.
+
+## Tests
+
+```sh
+pnpm test       # everything
+pnpm test:unit  # finding codes in texts
+pnpm test:e2e   # the built extension, in headless Chromium and Firefox
 ```
 
----
+Set `BROWSERS=chrome` or `BROWSERS=firefox` to run one browser, `HEADED=1` to watch (this uses your real
+clipboard), and `CHROME_BIN` or `FIREFOX_BIN` if yours are somewhere else. `CHROME_BIN` must be Chromium
+or another build that allows installing unpacked extensions.
 
-Add keys to multiple vendors by separating them with | in the prefix
-
-```
-{
-  __chrome|opera__name: "SuperBlink"
-}
-```
-
-if the vendor is `chrome` or `opera`, this compiles to:
-
-```
-{
-  "name": "SuperBlink"
-}
-```
-
-See the original [README](https://github.com/abhijithvijayan/wext-manifest-loader) of `wext-manifest-loader` package for more details
-
-## Bugs
-
-Please file an issue [here](https://github.com/abhijithvijayan/web-extension-starter/issues/new) for bugs, missing documentation, or unexpected behavior.
-
-### Linting & TypeScript Config
-
-- Shared Eslint & Prettier Configuration - [`@abhijithvijayan/eslint-config`](https://www.npmjs.com/package/@abhijithvijayan/eslint-config)
-- Shared TypeScript Configuration - [`@abhijithvijayan/tsconfig`](https://www.npmjs.com/package/@abhijithvijayan/tsconfig)
+To add a 2FA form that is not handled, add an entry to `test/e2e/fixtures.tsx`. To add a text, add a line
+to `test/unit/extract.test.ts`.
 
 ## License
 
-MIT © [Abhijith Vijayan](https://abhijithvijayan.in)
+MIT

@@ -1,0 +1,46 @@
+<!doctype html>
+<title>Google Messages for web</title>
+<!-- Markup of the conversation list, taken from messages.google.com on 2026-12-26. -->
+<mws-conversations-list></mws-conversations-list>
+<template>
+  <mws-conversation-list-item>
+    <a role="option" data-e2e-conversation class="list-item" data-e2e-is-unread="false">
+      <div class="text-content">
+        <h2 class="name"><span data-e2e-conversation-name class="conversation-name"></span></h2>
+        <div data-e2e-conversation-snippet class="snippet-text">
+          <mws-conversation-snippet><span dir="auto"></span></mws-conversation-snippet>
+        </div>
+      </div>
+      <div class="list-item-info"><mws-relative-timestamp class="snippet-timestamp"></mws-relative-timestamp></div>
+    </a>
+  </mws-conversation-list-item>
+</template>
+<script>
+  const list = document.querySelector("mws-conversations-list");
+
+  function showInList(sender, text, { unread = true, age = "Now", append = false } = {}) {
+    let item = [...list.children].find((i) => i.dataset.sender === sender);
+    if (!item) {
+      item = document.querySelector("template").content.firstElementChild.cloneNode(true);
+      item.dataset.sender = sender;
+      item.querySelector("a").setAttribute("href", "/web/conversations/" + encodeURIComponent(sender));
+      item.querySelector("[data-e2e-conversation-name]").textContent = sender;
+    }
+    item.querySelector("a").setAttribute("data-e2e-is-unread", unread);
+    item.querySelector("mws-relative-timestamp").textContent = ` ${age} `;
+    item.querySelector("[data-e2e-conversation-snippet] span").textContent = text;
+    append ? list.append(item) : list.prepend(item);
+  }
+
+  /** The app picks one of these depending on whether you can reply to the conversation. */
+  const notify = {
+    constructor: (sender, body) => void new Notification(sender, { body }),
+    registration: (sender, body) =>
+      ServiceWorkerRegistration.prototype.showNotification.call(null, sender, { body }).catch(() => {}),
+  };
+
+  if (!location.search.includes("empty")) {
+    showInList("Mom", "Your code is 000001", { unread: true, age: "2 hr" });
+    showInList("Alex", "see you soon", { unread: false, age: "5 hr", append: true });
+  }
+</script>
